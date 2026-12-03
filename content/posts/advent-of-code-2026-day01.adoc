@@ -1,0 +1,149 @@
+---
+title: "Advent of Code 2026 - Day 1"
+date: 2026-12-03T13:54:33-06:00
+draft: false
+---
+:source-language: rust
+
+It's December, so that means it's time for Advent of Code.
+I first learned about Advent of Code in 2024, but I only completed 9 days.
+Last year, I didn't do any of it, but this year I am going to give it another go.
+I'm starting a little late but hopefully I can catch up.
+
+I won't go into the details of the story, but we are given a long list of numbers and need to figure out which numbers appear the most.
+I'll paste in my solution and then break it down.
+
+----
+use std::{collections::HashMap, fs};
+
+fn main() {
+    let file = fs::read_to_string("./input/day01").unwrap();
+
+    let ids = file.lines();
+
+    let counts = ids.fold(HashMap::new(), |mut acc, c| {
+        *acc.entry(c).or_insert(0) += 1;
+        acc
+    });
+
+    println!("Part 1");
+
+    let mut ranked: Vec<(&str, isize)> = counts.into_iter().collect();
+    ranked.sort_by(|a, b| b.1.cmp(&a.1));
+
+    let (first, second, third): (isize, isize, isize) = (
+        ranked[0].0.parse().unwrap(),
+        ranked[1].0.parse().unwrap(),
+        ranked[2].0.parse().unwrap(),
+    );
+
+    println!("Top 3: {}, {}, {}", first, second, third);
+    println!("Answer: {}", first * second * third);
+    println!();
+
+    println!("Part 2");
+
+    ranked.reverse();
+
+    let (first, second, third): (isize, isize, isize) = (
+        ranked[0].0.parse().unwrap(),
+        ranked[1].0.parse().unwrap(),
+        ranked[2].0.parse().unwrap(),
+    );
+
+    println!("Bottom 3: {}, {}, {}", first, second, third);
+    println!("Answer: {}", first * second * third);
+    println!();
+}
+----
+
+The first step is to read in the input.
+I saved mine to `./input/day01`.
+
+----
+let file = fs::read_to_string("./input/day01").unwrap();
+----
+
+Next, we will create a hash map to count up the number of times each value appears in the list.
+Start with an iterator over the lines in the file.
+
+----
+let ids = file.lines();
+----
+
+Then, we will use fold to create the hash map.
+The first argument is the inital value for our accumulator.
+It will be updated by the the function given in the second argument.
+For each id, we will select the item in the hash map, inserting it with a value of zero if it doesn't exist, then increment the value.
+We return `acc` and continue on to the next id.
+
+----
+let counts = ids.fold(HashMap::new(), |mut acc, c| {
+    *acc.entry(c).or_insert(0) += 1;
+    acc
+});
+----
+
+At this point, we have a hash map, `counts`.
+It has a key for each id that appears in the list with a value of the number of times the id appears.
+
+== Part 1
+
+Part 1 asks us to take the three top numbers and multiply them together.
+To do this, we can convert our hash map into a Vec, then sort it and grab the top three.
+
+We need to tell `collect` to create a `Vec<(&str, isize)>`.
+
+----
+let mut ranked: Vec<(&str, isize)> = counts.into_iter().collect();
+----
+
+Then we sort the Vec by the second element in the tuple.
+
+----
+ranked.sort_by(|a, b| b.1.cmp(&a.1));
+----
+
+Finally, we parse the top three ids so we can multiply them.
+
+----
+let (first, second, third): (isize, isize, isize) = (
+    ranked[0].0.parse().unwrap(),
+    ranked[1].0.parse().unwrap(),
+    ranked[2].0.parse().unwrap(),
+);
+
+println!("Top 3: {}, {}, {}", first, second, third);
+println!("Answer: {}", first * second * third);
+----
+
+== Part 2
+
+In part 2, we now need to find the three least common ids.
+To achieve that, we can simply reverse the order of our Vec.
+
+----
+ranked.reverse();
+----
+
+Parse these three ids as well.
+
+----
+let (first, second, third): (isize, isize, isize) = (
+    ranked[0].0.parse().unwrap(),
+    ranked[1].0.parse().unwrap(),
+    ranked[2].0.parse().unwrap(),
+);
+
+println!("Bottom 3: {}, {}, {}", first, second, third);
+println!("Answer: {}", first * second * third);
+----
+
+== Conclusion
+
+That's it for day 1.
+It was a short and simple puzzle.
+I did finally learn how fold works for this one.
+I'm not very good with iterators, but as I learn more about them, I realize more and more how nice they are.
+
+I'm already behind, so it's time to start working on day 2.
