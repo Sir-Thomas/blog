@@ -17,7 +17,10 @@ theme = 'rusty-typewriter'
   [markup.asciidocExt]
     preserveTOC = true
     [markup.asciidocExt.attributes]
-      toc = "auto" # or "preamble" to place it after your intro paragraph
+      toc = "auto"
+      source-highlighter = "pygments"
+      pygments-css = "style"
+      pygments-style = "monokai"
 
 [params]
   author.name = "Tommy Priest"
