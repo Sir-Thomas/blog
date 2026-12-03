@@ -7,4 +7,6 @@ The blog is hosted at https://tommypriest.xyz
 
 === Development
 
+To create a new post, run `hugo new content content/posts/<title>.adoc`
+
 To preview the blog, run `hugo server -D` in a terminal, then go to http://localhost:1313
