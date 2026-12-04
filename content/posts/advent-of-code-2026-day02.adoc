@@ -1,0 +1,236 @@
+---
+title: "Advent of Code 2026 - Day 2"
+date: 2026-12-03T18:41:13-06:00
+draft: false
+---
+:source-language: rust
+
+== Part 1
+
+In today's puzzle, we're playing candy land.
+We have colored tiles that repeat in order and move by going to the next tile of the chosen color.
+We start on red, are given a long list of moves, then told to find the total distance moved.
+
+The first thing I did was create an enum with the colors in order.
+
+----
+#[repr(isize)]
+#[derive(Clone, Copy)]
+enum Color {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Violet,
+}
+----
+
+Next, I made a function to return the number of spaces moved from a given start and end color.
+I used `#[repr(isize)]` for the enum because I was going to cast `Color` to `isize` in this function, but later found out it is unnecessary.
+
+----
+fn spaces_moved(start: Color, end: Color) -> isize {
+    (end as isize - start as isize) % 6
+}
+----
+
+I gave this a quick test and found that the modulus operator does not always give a positive result.
+Attempting to move from blue to yellow gives -2 instead of 4.
+Turns out the function I want is `rem_euclid`.
+
+----
+fn spaces_moved(start: Color, end: Color) -> isize {
+    (end as isize - start as isize).rem_euclid(6)
+}
+----
+
+Then I attempted to jump straight to the answer.
+I decided the `fold` function I practiced yesterday would be good for this problem too.
+
+----
+let file = fs::read_to_string("./input/day02").unwrap();
+
+let result = file.chars().fold((Color::Red, 0), |mut acc, c| {
+    let next_color = match c {
+        'r' => Color::Red,
+        'o' => Color::Orange,
+        'y' => Color::Yellow,
+        'g' => Color::Green,
+        'b' => Color::Blue,
+        'v' => Color::Violet,
+	// The file ends in a newline, so we will just ignore it
+        '\n' => return acc,
+        _ => panic!("Invalid Color: {:?}", c),
+    };
+    acc.1 += spaces_moved(acc.0, next_color);
+    acc.0 = next_color;
+    acc
+});
+println!("Total spaces moved: {}", result.1);
+----
+
+This... gave me the wrong answer.
+I didn't know where I had messed up, so I decided to implement some tests.
+The problem gives a few simple examples with the correct answers, so I can easily compare it with my results.
+
+First, I created a `fold_inner` function so I wouldn't have to retype the whole thing each time.
+
+----
+fn fold_inner(
+    (current_color, current_distance): (Color, isize),
+    next_char: char,
+) -> (Color, isize) {
+    let next_color = match next_char {
+        'r' => Color::Red,
+        'o' => Color::Orange,
+        'y' => Color::Yellow,
+        'g' => Color::Green,
+        'b' => Color::Blue,
+        'v' => Color::Violet,
+        '\n' => return (current_color, current_distance),
+        _ => panic!("Invalid Color: {:?}", next_char),
+    };
+    let next_distance = current_distance + spaces_moved(current_color, next_color);
+    (next_color, next_distance)
+}
+----
+
+Next, I ran my algorithm against the three test cases.
+
+----
+let test1 = "roygbv";
+let result = test1.chars().fold((Color::Red, 0), fold_inner);
+assert_eq!(11, result.1);
+
+let test2 = "vbgyor";
+let result = test2.chars().fold((Color::Red, 0), fold_inner);
+assert_eq!(30, result.1);
+
+let test3 = "vvvvvv";
+let result = test3.chars().fold((Color::Red, 0), fold_inner);
+assert_eq!(35, result.1);
+----
+
+The first one failed.
+The answer was supposed to be 11, but my algorithm returned 5.
+I was exactly 6 off, and I instantly knew where I messed up.
+If we are on a red square and move to red, we should move 6 spaces, but my function was returning 0.
+
+This was a quick fix, just check if we get 0 and return 6 instead.
+
+----
+fn spaces_moved(start: Color, end: Color) -> isize {
+    let spaces = (end as isize - start as isize).rem_euclid(6);
+    if spaces == 0 { 6 } else { spaces }
+}
+----
+
+With that, all the tests passed, and I got the correct answer.
+
+== Part 2
+
+For part 2, I may have cheated a bit, but I think my solution is nice.
+The goal is to rearrange the moves to get the longest total distance traveled.
+The problem talks about it as if you are choosing the move that travels the farthest from the remaining moves, but I chose to sort all the moves first.
+
+If we start on red, we should do all the red moves first, then all the violet moves, etc.
+Rather than search the whole list each time, we can just do a single sort, then run through all the moves in order.
+
+First, we need to rearrange the colors to make red the highest.
+Because we are using modulus, the math stays the same, but this gives us the order we are looking for.
+
+----
+#[repr(isize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Color {
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Violet,
+    Red,
+}
+----
+
+Then, we will change `fold_inner` to accept a `Color` instead of a `char`.
+
+----
+fn fold_inner(
+    (current_color, current_distance): (Color, isize),
+    next_color: &Color,
+) -> (Color, isize) {
+    let next_distance = current_distance + spaces_moved(current_color, next_color);
+    (*next_color, next_distance)
+}
+----
+
+With this change, `spaces_moved` needs to take `&Color` for the second argument.
+
+----
+fn spaces_moved(start: Color, end: &Color) -> isize {
+    let spaces = (*end as isize - start as isize).rem_euclid(6);
+    if spaces == 0 { 6 } else { spaces }
+}
+----
+
+Implement `From<char>` for `Color`.
+
+----
+impl From<char> for Color {
+    fn from(c: char) -> Self {
+        match c {
+            'o' => Self::Orange,
+            'y' => Self::Yellow,
+            'g' => Self::Green,
+            'b' => Self::Blue,
+            'v' => Self::Violet,
+            'r' => Self::Red,
+            _ => panic!("Invalid Color: {:?}", c),
+        }
+    }
+}
+----
+
+Refactor the code to use this new setup.
+
+----
+let file = fs::read_to_string("./input/day02").unwrap();
+let mut colors: Vec<_> = file
+    .chars()
+    .filter(|c| c != &'\n')
+    .map(Color::from)
+    .collect();
+
+let test1: Vec<_> = "roygbv".chars().map(Color::from).collect();
+let result = test1.iter().fold((Color::Red, 0), fold_inner);
+assert_eq!(11, result.1);
+
+let test2: Vec<_> = "vbgyor".chars().map(Color::from).collect();
+let result = test2.iter().fold((Color::Red, 0), fold_inner);
+assert_eq!(30, result.1);
+
+let test3: Vec<_> = "vvvvvv".chars().map(Color::from).collect();
+let result = test3.iter().fold((Color::Red, 0), fold_inner);
+assert_eq!(35, result.1);
+
+let result = colors.iter().fold((Color::Red, 0), fold_inner);
+println!("Total spaces moved: {}", result.1);
+----
+
+Finally, add Part 2, where we sort the moves before applying them.
+
+----
+println!("Part 2");
+
+colors.sort_by(|a, b| b.cmp(a));
+let result = colors.iter().fold((Color::Red, 0), fold_inner);
+println!("Total spaces moved: {}", result.1);
+----
+
+== Conclusion
+
+The main takeaway from today's puzzle was the `rem_euclid` vs `%` distinction.
+For part 2, I feel like the prompt was looking for us to look through the whole remaining list of moves each step, picking the one that moves the farthest.
+This seems quite inefficient, but if the situation was more complicated, my solution would not necessarily be possible.
+I'll look at some other people's solutions to see if I'm missing something, but it feels like you either need to do things the "slow" way, or cheat a little.
